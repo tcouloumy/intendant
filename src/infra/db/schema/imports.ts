@@ -50,7 +50,7 @@ export const importsTable = app.table(
 			columns: [t.bankAccountId, t.householdId],
 			foreignColumns: [bankAccountsTable.id, bankAccountsTable.householdId],
 		}).onDelete("cascade"),
-		unique("imports_bank_account_id_file_sha256_unique").on(
+		index("imports_bank_account_id_file_sha256_idx").on(
 			t.bankAccountId,
 			t.fileSha256,
 		),
