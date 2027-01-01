@@ -6,13 +6,13 @@ import { putObject } from "@/infra/storage/index.server";
 import { creditAgricoleParser } from "../parsers/credit-agricole";
 
 export async function createImportAction({
-	householdId,
 	userId,
+	householdId,
 	bankAccountId,
 	file,
 }: {
-	householdId: string;
 	userId: string;
+	householdId: string;
 	bankAccountId: string;
 	file: File;
 }) {
