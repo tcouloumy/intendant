@@ -1,0 +1,2 @@
+ALTER TABLE "app"."imports" DROP CONSTRAINT "imports_bank_account_id_file_sha256_unique";--> statement-breakpoint
+CREATE INDEX "imports_bank_account_id_file_sha256_idx" ON "app"."imports" USING btree ("bank_account_id","file_sha256");

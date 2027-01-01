@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -29,7 +29,9 @@ function Dashboard() {
 		<main className="mx-auto max-w-5xl space-y-6 p-6">
 			<header className="flex items-center justify-between">
 				<h1 className="font-heading text-2xl font-semibold">Intendant</h1>
-				<Button disabled>Import CSV</Button>
+				<Button asChild>
+					<Link to="/import">Import CSV</Link>
+				</Button>
 			</header>
 			<section className="grid gap-4 sm:grid-cols-3">
 				{placeholders.map((p) => (
