@@ -10,7 +10,10 @@ import {
 } from "@/components/ui/card";
 import { getBankAccounts } from "@/features/bank-accounts/bank-accounts.functions";
 import { createImport } from "@/features/imports/imports.functions";
-import { ImportSchema } from "@/features/imports/imports.schema";
+import {
+	type ImportErrorCode,
+	ImportSchema,
+} from "@/features/imports/imports.schema";
 
 export const Route = createFileRoute("/import")({
 	loader: () => getBankAccounts(),
@@ -25,8 +28,7 @@ type Status =
 
 const DEFAULT_ERROR = "The upload failed. Try again.";
 
-// Keys are the codes of ImportSchema.
-const errorMessages: Record<string, string> = {
+const errorMessages: Record<ImportErrorCode, string> = {
 	bank_account_invalid: "Choose a bank account.",
 	file_missing: "Choose a file.",
 	file_empty: "Choose a file that isn't empty.",
@@ -120,7 +122,7 @@ function ImportPage() {
 						</Button>
 						{status.kind === "error" && (
 							<p role="alert" className="text-sm text-destructive">
-								{errorMessages[status.code] ?? DEFAULT_ERROR}
+								{errorMessages[status.code as ImportErrorCode] ?? DEFAULT_ERROR}
 							</p>
 						)}
 						{status.kind === "success" && (
