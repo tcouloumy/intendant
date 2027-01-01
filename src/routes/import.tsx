@@ -1,5 +1,6 @@
+import { useForm } from "@tanstack/react-form";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -20,14 +21,6 @@ export const Route = createFileRoute("/import")({
 	component: ImportPage,
 });
 
-type Status =
-	| { kind: "idle" }
-	| { kind: "pending" }
-	| { kind: "success" }
-	| { kind: "error"; code: string };
-
-const DEFAULT_ERROR = "The upload failed. Try again.";
-
 const errorMessages: Record<ImportErrorCode, string> = {
 	bank_account_invalid: "Choose a bank account.",
 	file_missing: "Choose a file.",
@@ -39,33 +32,37 @@ const errorMessages: Record<ImportErrorCode, string> = {
 const fieldClassName =
 	"block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
+const defaultValues: { bankAccountId: string; file: File | undefined } = {
+	bankAccountId: "",
+	file: undefined,
+};
+
 const { useLoaderData } = Route;
 
 function ImportPage() {
 	const accounts = useLoaderData();
-	const [status, setStatus] = useState<Status>({ kind: "idle" });
+	const [outcome, setOutcome] = useState<"success" | "failed" | null>(null);
 
-	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
+	const form = useForm({
+		defaultValues,
+		validators: { onSubmit: ImportSchema },
+		onSubmit: async ({ value }) => {
+			setOutcome(null);
 
-		const data = new FormData(event.currentTarget);
-		const result = ImportSchema.safeParse(Object.fromEntries(data));
+			// parse only narrows the type of `file`
+			const { bankAccountId, file } = ImportSchema.parse(value);
+			const data = new FormData();
+			data.set("bankAccountId", bankAccountId);
+			data.set("file", file);
 
-		if (!result.success) {
-			setStatus({ kind: "error", code: result.error.issues[0].message });
-
-			return;
-		}
-
-		setStatus({ kind: "pending" });
-
-		try {
-			await createImport({ data });
-			setStatus({ kind: "success" });
-		} catch {
-			setStatus({ kind: "error", code: "upload_failed" });
-		}
-	}
+			try {
+				await createImport({ data });
+				setOutcome("success");
+			} catch {
+				setOutcome("failed");
+			}
+		},
+	});
 
 	return (
 		<main className="mx-auto max-w-xl space-y-6 p-6">
@@ -81,56 +78,99 @@ function ImportPage() {
 				</CardHeader>
 				<CardContent>
 					<form
-						onSubmit={handleSubmit}
-						onChange={() => setStatus({ kind: "idle" })}
 						className="space-y-4"
+						onSubmit={(event) => {
+							event.preventDefault();
+							form.handleSubmit();
+						}}
+						onChange={() => setOutcome(null)}
 					>
-						<div className="space-y-1.5">
-							<label htmlFor="bankAccountId" className="text-sm font-medium">
-								Bank account
-							</label>
-							<select
-								id="bankAccountId"
-								name="bankAccountId"
-								defaultValue=""
-								className={fieldClassName}
-							>
-								<option value="" disabled>
-									Choose an account
-								</option>
-								{accounts.map((account) => (
-									<option key={account.id} value={account.id}>
-										{account.name}
-									</option>
-								))}
-							</select>
-						</div>
-						<div className="space-y-1.5">
-							<label htmlFor="file" className="text-sm font-medium">
-								CSV file
-							</label>
-							<input
-								id="file"
-								name="file"
-								type="file"
-								accept=".csv"
-								className={fieldClassName}
-							/>
-						</div>
-						<Button type="submit" disabled={status.kind === "pending"}>
-							{status.kind === "pending" ? "Uploading…" : "Upload"}
-						</Button>
-						{status.kind === "error" && (
+						<form.Field name="bankAccountId">
+							{(field) => (
+								<div className="space-y-1.5">
+									<label htmlFor={field.name} className="text-sm font-medium">
+										Bank account
+									</label>
+									<select
+										id={field.name}
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(event) => field.handleChange(event.target.value)}
+										aria-invalid={!field.state.meta.isValid}
+										aria-describedby={`${field.name}-error`}
+										className={fieldClassName}
+									>
+										<option value="" disabled>
+											Choose an account
+										</option>
+										{accounts.map((account) => (
+											<option key={account.id} value={account.id}>
+												{account.name}
+											</option>
+										))}
+									</select>
+									<FieldError
+										id={`${field.name}-error`}
+										code={field.state.meta.errors[0]?.message}
+									/>
+								</div>
+							)}
+						</form.Field>
+						<form.Field name="file">
+							{(field) => (
+								<div className="space-y-1.5">
+									<label htmlFor={field.name} className="text-sm font-medium">
+										CSV file
+									</label>
+									<input
+										id={field.name}
+										type="file"
+										accept=".csv"
+										onBlur={field.handleBlur}
+										onChange={(event) =>
+											field.handleChange(event.target.files?.[0])
+										}
+										aria-invalid={!field.state.meta.isValid}
+										aria-describedby={`${field.name}-error`}
+										className={fieldClassName}
+									/>
+									<FieldError
+										id={`${field.name}-error`}
+										code={field.state.meta.errors[0]?.message}
+									/>
+								</div>
+							)}
+						</form.Field>
+						<form.Subscribe selector={(state) => state.isSubmitting}>
+							{(isSubmitting) => (
+								<Button type="submit" disabled={isSubmitting}>
+									{isSubmitting ? "Uploading…" : "Upload"}
+								</Button>
+							)}
+						</form.Subscribe>
+						{outcome === "failed" && (
 							<p role="alert" className="text-sm text-destructive">
-								{errorMessages[status.code as ImportErrorCode] ?? DEFAULT_ERROR}
+								The upload failed. Try again.
 							</p>
 						)}
-						{status.kind === "success" && (
+						{outcome === "success" && (
 							<output className="block text-sm">File uploaded.</output>
 						)}
 					</form>
 				</CardContent>
 			</Card>
 		</main>
+	);
+}
+
+function FieldError({ id, code }: { id: string; code: string | undefined }) {
+	if (!code) {
+		return null;
+	}
+
+	return (
+		<p id={id} role="alert" className="text-sm text-destructive">
+			{errorMessages[code as ImportErrorCode]}
+		</p>
 	);
 }
